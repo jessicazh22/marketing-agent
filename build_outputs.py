@@ -194,11 +194,11 @@ def parse_existing_md(path: Path) -> tuple[str, dict]:
     text = path.read_text()
     m = re.search(r"## Summary\s*\n(.+?)\n---", text, re.DOTALL)
     summary = m.group(1).strip() if m else ""
-    by_short = {}
-    for sec in re.split(r"(?=^## @)", text, flags=re.MULTILINE):
-        m2 = re.search(r"instagram\.com/p/([A-Za-z0-9_-]+)", sec)
-        if m2:
-            by_short[m2.group(1)] = sec.rstrip() + "\n"
+    by_short = {
+        m2.group(1): sec.rstrip() + "\n"
+        for sec in re.split(r"(?=^## @)", text, flags=re.MULTILINE)
+        if (m2 := re.search(r"instagram\.com/p/([A-Za-z0-9_-]+)", sec))
+    }
     return summary, by_short
 
 
@@ -782,12 +782,13 @@ def _render_type_pills(type_clean: str, type_cat: str) -> str:
 def render_hook(ana: dict, r: dict) -> str:
     raw = (ana.get("hook") or "").strip()
     if not _is_pending(raw) and not raw.startswith("_"):
-        return f'<p class="hook">{_esc(raw)}</p>'
-    # Fallback: first sentences of transcript (non-song)
-    if r.get("transcript") and not r.get("is_song_audio"):
-        first = first_lines_of_transcript(r["transcript"])
-        if first:
-            return f'<p class="hook">{_esc(first)}</p>'
+        text = raw
+    elif r["transcript"] and not r["is_song_audio"]:
+        text = first_lines_of_transcript(r["transcript"])
+    else:
+        text = ""
+    if text:
+        return f'<p class="hook">{_esc(text)}</p>'
     # Song audio or missing — blank editable field, persisted via JS
     return '<textarea class="hook-input notes" data-slot="hook"></textarea>'
 
