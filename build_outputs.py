@@ -823,9 +823,9 @@ def render_card(r: dict, ana: dict) -> str:
 
     # Search haystack
     search_blob = " ".join([
-        r.get("owner", ""),
-        r.get("caption", ""),
-        r.get("transcript", ""),
+        r["owner"],
+        r["caption"],
+        r["transcript"],
         ana.get("hook", ""),
         ana.get("learn", ""),
         type_clean, tags["format"], tags["cta"],
@@ -915,7 +915,7 @@ def render_card(r: dict, ana: dict) -> str:
 
 
 def render_summary(summary: str) -> str:
-    body = render_markdown(_normalize_tag(summary or ""))
+    body = render_markdown(_normalize_tag(summary))
     if not body:
         return ""
     return f'<details class="summary"><summary>Cross-reel patterns</summary><div class="summary-body">{body}</div></details>'
