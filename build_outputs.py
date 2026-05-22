@@ -45,6 +45,7 @@ def load_post(json_xz_path: Path) -> dict:
     music_artist = music.get("artist_name")
     owner_username = owner.get("username", "")
     is_song_audio = bool(music_artist and music_artist != owner_username)
+    ts = n.get("taken_at_timestamp")
 
     base = json_xz_path.with_suffix("").with_suffix("")  # strip .json.xz
     mp4 = base.with_suffix(".mp4")
@@ -57,9 +58,8 @@ def load_post(json_xz_path: Path) -> dict:
         "url": f"https://www.instagram.com/p/{n.get('shortcode')}/",
         "owner": owner_username,
         "owner_verified": owner.get("is_verified", False),
-        "date_ts": n.get("taken_at_timestamp"),
-        "date": dt.datetime.utcfromtimestamp(n["taken_at_timestamp"]).strftime("%Y-%m-%d")
-            if n.get("taken_at_timestamp") else "",
+        "date_ts": ts,
+        "date": dt.datetime.utcfromtimestamp(ts).strftime("%Y-%m-%d") if ts else "",
         "type": "Reel" if n.get("product_type") == "clips" else ("Video" if n.get("is_video") else "Post"),
         "views": n.get("video_view_count") or 0,
         "likes": likes or 0,
@@ -175,14 +175,14 @@ _pending_
 """
 
 
-def write_md(rows: list[dict], path: Path, existing_analysis: dict | None = None,
+def write_md(rows: list[dict], path: Path, existing_sections: dict | None = None,
              existing_summary: str = ""):
     summary_body = existing_summary.strip() if existing_summary.strip() else "_pending_"
     parts = [MD_HEADER, "## Summary\n\n", summary_body, "\n\n---\n\n"]
     for r in rows:
         block = md_for_reel(r)
-        if existing_analysis and r["shortcode"] in existing_analysis:
-            block = existing_analysis[r["shortcode"]] + "\n"  # preserve
+        if existing_sections and r["shortcode"] in existing_sections:
+            block = existing_sections[r["shortcode"]] + "\n"  # preserve
         parts.append(block)
     path.write_text("".join(parts))
 
@@ -700,10 +700,9 @@ def render_markdown(text: str) -> str:
     in_list = False
 
     def flush_para():
-        nonlocal para
         if para:
             out.append("<p>" + " ".join(_md_inline(l) for l in para) + "</p>")
-            para = []
+            para.clear()
 
     def flush_list():
         nonlocal in_list
@@ -738,20 +737,15 @@ def _normalize_tag(t: str) -> str:
 
 
 def parse_tags(tags_raw: str) -> dict:
-    """Pull format/cta/duration out of the free-form 'Tags' line."""
+    """Pull format/cta out of the free-form 'Tags' line."""
+    out = {"format": "", "cta": ""}
     if not tags_raw or _is_pending(tags_raw):
-        return {"format": "", "cta": "", "duration": ""}
+        return out
     s = _normalize_tag(tags_raw.strip())
-    # Strip leading prefix labels like 'Format: '
-    out = {"format": "", "cta": "", "duration": ""}
-    parts = re.split(r"\s*·\s*|\s+\|\s+", s)
-    for p in parts:
-        m = re.match(r"\s*(format|cta|duration(?:\s*takeaway)?)\s*[:\-]\s*(.+)$", p, re.IGNORECASE)
+    for p in re.split(r"\s*·\s*|\s+\|\s+", s):
+        m = re.match(r"\s*(format|cta)\s*[:\-]\s*(.+)$", p, re.IGNORECASE)
         if m:
-            k = m.group(1).lower()
-            if k.startswith("dur"):
-                k = "duration"
-            out[k] = m.group(2).strip()
+            out[m.group(1).lower()] = m.group(2).strip()
         elif not out["format"]:
             out["format"] = p.strip()
     return out
@@ -1011,7 +1005,7 @@ def main():
     write_csv(rows, csv_path)
     print(f"[csv]  {csv_path}")
 
-    write_md(rows, md_path, existing_analysis=prior_sections, existing_summary=summary)
+    write_md(rows, md_path, existing_sections=prior_sections, existing_summary=summary)
     print(f"[md]   {md_path}")
 
     write_html(rows, target, summary, prior_analysis, html_path)
