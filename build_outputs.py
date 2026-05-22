@@ -951,13 +951,12 @@ def render_toolbar(n_reels: int) -> str:
 """
 
 
-def write_html(rows: list[dict], target: str, summary: str, analysis: dict, path: Path):
+def write_html(rows: list[dict], summary: str, analysis: dict, path: Path):
     cards = "\n".join(render_card(r, analysis.get(r["shortcode"], {})) for r in rows)
     today = dt.date.today().isoformat()
-    title_text = 'Keyword: "weight loss clinic"'
     body = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<title>{_esc(title_text)}</title>
+<title>Keyword: &quot;weight loss clinic&quot;</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>{HTML_CSS}</style>
 </head>
@@ -999,7 +998,7 @@ def main():
     write_md(rows, md_path, existing_sections=prior_sections, existing_summary=summary)
     print(f"[md]   {md_path}")
 
-    write_html(rows, target, summary, prior_analysis, html_path)
+    write_html(rows, summary, prior_analysis, html_path)
     print(f"[html] {html_path}")
 
 
