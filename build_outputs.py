@@ -675,8 +675,6 @@ def _fmt_duration(s) -> str:
     if not s:
         return ""
     s = float(s)
-    if s < 60:
-        return f"0:{int(round(s)):02d}"
     return f"{int(s//60)}:{int(round(s%60)):02d}"
 
 
@@ -735,7 +733,7 @@ def _normalize_tag(t: str) -> str:
 def parse_tags(tags_raw: str) -> dict:
     """Pull format/cta out of the free-form 'Tags' line."""
     out = {"format": "", "cta": ""}
-    if not tags_raw or _is_pending(tags_raw):
+    if _is_pending(tags_raw):
         return out
     s = _normalize_tag(tags_raw.strip())
     for p in re.split(r"\s*·\s*|\s+\|\s+", s):
@@ -783,7 +781,7 @@ def _render_type_pills(type_clean: str, type_cat: str) -> str:
 
 def render_hook(ana: dict, r: dict) -> str:
     raw = (ana.get("hook") or "").strip()
-    if raw and not _is_pending(raw) and not raw.startswith("_"):
+    if not _is_pending(raw) and not raw.startswith("_"):
         return f'<p class="hook">{_esc(raw)}</p>'
     # Fallback: first sentences of transcript (non-song)
     if r.get("transcript") and not r.get("is_song_audio"):
@@ -817,7 +815,7 @@ def render_card(r: dict, ana: dict) -> str:
     tags = parse_tags(ana.get("tags", ""))
     type_raw = (ana.get("type") or "").strip()
     type_clean = "" if _is_pending(type_raw) else _normalize_tag(type_raw)
-    type_cat = type_clean.split("·")[0].strip().lower() if type_clean else ""
+    type_cat = type_clean.split("·")[0].strip().lower()
 
     # Hook
     hook_html = render_hook(ana, r)
