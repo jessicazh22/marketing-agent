@@ -46,6 +46,7 @@ def load_post(json_xz_path: Path) -> dict:
     owner_username = owner.get("username", "")
     is_song_audio = bool(music_artist and music_artist != owner_username)
     ts = n.get("taken_at_timestamp")
+    shortcode = n.get("shortcode")
 
     base = json_xz_path.with_suffix("").with_suffix("")  # strip .json.xz
     mp4 = base.with_suffix(".mp4")
@@ -54,8 +55,8 @@ def load_post(json_xz_path: Path) -> dict:
     transcript = txt.read_text().strip() if txt.exists() else ""
 
     return {
-        "shortcode": n.get("shortcode"),
-        "url": f"https://www.instagram.com/p/{n.get('shortcode')}/",
+        "shortcode": shortcode,
+        "url": f"https://www.instagram.com/p/{shortcode}/",
         "owner": owner_username,
         "owner_verified": owner.get("is_verified", False),
         "date_ts": ts,
@@ -805,7 +806,7 @@ def render_card(r: dict, ana: dict) -> str:
     verified_cls = ' verified' if r["owner_verified"] else ''
 
     # Stats
-    ratio = r["ratio"] or 0
+    ratio = r["ratio"]
     is_viral = ratio >= 50
     flame = ' <span class="flame">🔥</span>' if is_viral else ''
     viral_cls = ' viral' if is_viral else ''
@@ -824,8 +825,8 @@ def render_card(r: dict, ana: dict) -> str:
         r.get("owner", ""),
         r.get("caption", ""),
         r.get("transcript", ""),
-        ana.get("hook", "") or "",
-        ana.get("learn", "") or "",
+        ana.get("hook", ""),
+        ana.get("learn", ""),
         type_clean, tags["format"], tags["cta"],
     ]).lower()
 
