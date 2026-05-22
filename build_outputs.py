@@ -199,30 +199,27 @@ def parse_existing_md(path: Path) -> tuple[str, dict]:
     m = re.search(r"## Summary\s*\n(.+?)\n---", text, re.DOTALL)
     summary = m.group(1).strip() if m else ""
     by_short = {}
-    sections = re.split(r"(?=^## @)", text, flags=re.MULTILINE)
-    for sec in sections:
+    for sec in re.split(r"(?=^## @)", text, flags=re.MULTILINE):
         m2 = re.search(r"instagram\.com/p/([A-Za-z0-9_-]+)", sec)
         if m2:
             by_short[m2.group(1)] = sec.rstrip() + "\n"
     return summary, by_short
 
 
-def extract_analysis_from_md(path: Path) -> tuple[str, dict]:
-    """Return (summary, {shortcode: {'tags':..., 'type':..., 'hook':..., 'learn':...}})
-    by parsing the filled-in markdown."""
-    summary, sections = parse_existing_md(path)
-    analysis = {}
-    for short, sec in sections.items():
-        def grab(header):
-            m = re.search(rf"### {re.escape(header)}\s*\n(.+?)(?=\n### |\n---|\Z)", sec, re.DOTALL)
-            return m.group(1).strip() if m else ""
-        analysis[short] = {
-            "tags":  grab("Tags"),
-            "type":  grab("Type"),
-            "hook":  grab("Hook (verbatim)"),
-            "learn": grab("What we can learn"),
+def sections_to_analysis(sections: dict) -> dict:
+    """Turn raw section text → {shortcode: {'tags','type','hook','learn'}}."""
+    def grab(sec, header):
+        m = re.search(rf"### {re.escape(header)}\s*\n(.+?)(?=\n### |\n---|\Z)", sec, re.DOTALL)
+        return m.group(1).strip() if m else ""
+    return {
+        short: {
+            "tags":  grab(sec, "Tags"),
+            "type":  grab(sec, "Type"),
+            "hook":  grab(sec, "Hook (verbatim)"),
+            "learn": grab(sec, "What we can learn"),
         }
-    return summary, analysis
+        for short, sec in sections.items()
+    }
 
 
 # ────────────────────────── HTML ──────────────────────────
@@ -654,7 +651,6 @@ def _is_pending(t: str) -> bool:
     return (
         "_pending_" in t
         or "_for jessica" in t
-        or "needs manual capture" in t
         or "needs manual" in t
         or t.startswith("— ")
     )
@@ -1009,13 +1005,13 @@ def main():
     md_path = SCRATCH / f"{basename}.md"
     html_path = OUTPUT / f"{basename}.html"
 
-    summary, prior_analysis = extract_analysis_from_md(md_path)
+    summary, prior_sections = parse_existing_md(md_path)
+    prior_analysis = sections_to_analysis(prior_sections)
 
     write_csv(rows, csv_path)
     print(f"[csv]  {csv_path}")
 
-    prior_summary, prior_sections = parse_existing_md(md_path)
-    write_md(rows, md_path, existing_analysis=prior_sections, existing_summary=prior_summary)
+    write_md(rows, md_path, existing_analysis=prior_sections, existing_summary=summary)
     print(f"[md]   {md_path}")
 
     write_html(rows, target, summary, prior_analysis, html_path)
