@@ -174,15 +174,14 @@ _pending_
 """
 
 
-def write_md(rows: list[dict], path: Path, existing_sections: dict | None = None,
-             existing_summary: str = ""):
-    summary_body = existing_summary.strip() if existing_summary.strip() else "_pending_"
+def write_md(rows: list[dict], path: Path, existing_sections: dict, existing_summary: str):
+    summary_body = existing_summary.strip() or "_pending_"
     parts = [MD_HEADER, "## Summary\n\n", summary_body, "\n\n---\n\n"]
     for r in rows:
-        block = md_for_reel(r)
-        if existing_sections and r["shortcode"] in existing_sections:
-            block = existing_sections[r["shortcode"]] + "\n"  # preserve
-        parts.append(block)
+        if r["shortcode"] in existing_sections:
+            parts.append(existing_sections[r["shortcode"]] + "\n")  # preserve
+        else:
+            parts.append(md_for_reel(r))
     path.write_text("".join(parts))
 
 
