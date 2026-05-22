@@ -37,8 +37,8 @@ def load_post(json_xz_path: Path) -> dict:
     n = data.get("node", data)
 
     owner = n.get("owner", {}) or {}
-    likes = (n.get("edge_media_preview_like") or {}).get("count")
-    comments = (n.get("edge_media_preview_comment") or {}).get("count")
+    likes = (n.get("edge_media_preview_like") or {}).get("count") or 0
+    comments = (n.get("edge_media_preview_comment") or {}).get("count") or 0
     cap_edges = (n.get("edge_media_to_caption") or {}).get("edges") or []
     caption = cap_edges[0]["node"]["text"] if cap_edges else ""
     music = n.get("clips_music_attribution_info") or {}
@@ -62,8 +62,8 @@ def load_post(json_xz_path: Path) -> dict:
         "date": dt.datetime.utcfromtimestamp(ts).strftime("%Y-%m-%d") if ts else "",
         "type": "Reel" if n.get("product_type") == "clips" else ("Video" if n.get("is_video") else "Post"),
         "views": n.get("video_view_count") or 0,
-        "likes": likes or 0,
-        "comments": comments or 0,
+        "likes": likes,
+        "comments": comments,
         "duration_s": n.get("video_duration"),
         "caption": caption,
         "transcript": transcript,
@@ -113,8 +113,7 @@ def write_csv(rows: list[dict], path: Path):
     with path.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=CSV_COLS, extrasaction="ignore")
         w.writeheader()
-        for r in rows:
-            w.writerow(r)
+        w.writerows(rows)
 
 
 # ────────────────────────── Markdown sidecar ──────────────────────────
@@ -185,9 +184,6 @@ def write_md(rows: list[dict], path: Path, existing_sections: dict | None = None
             block = existing_sections[r["shortcode"]] + "\n"  # preserve
         parts.append(block)
     path.write_text("".join(parts))
-
-
-REEL_RE = re.compile(r"^## @[^\n]+\n", re.MULTILINE)
 
 
 def parse_existing_md(path: Path) -> tuple[str, dict]:
@@ -753,18 +749,15 @@ def parse_tags(tags_raw: str) -> dict:
 
 def first_lines_of_transcript(transcript: str, max_chars: int = 240) -> str:
     """Pull the first 1-2 sentences from a transcript for the hook fallback."""
-    if not transcript:
+    t = (transcript or "").strip()
+    if not t:
         return ""
-    t = transcript.strip()
     sentences = re.split(r"(?<=[.!?])\s+", t)
-    out = ""
-    for sent in sentences:
-        if not out:
-            out = sent
-        elif len(out) + len(sent) + 1 <= max_chars:
-            out = out + " " + sent
-        else:
+    out = sentences[0]
+    for sent in sentences[1:]:
+        if len(out) + len(sent) + 1 > max_chars:
             break
+        out += " " + sent
     return out.strip()
 
 
